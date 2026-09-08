@@ -13,6 +13,8 @@ import com.coursealbum.app.data.CourseRepository
 import com.coursealbum.app.data.CourseWithCount
 import com.coursealbum.app.data.KIND_CLASS
 import com.coursealbum.app.data.PhotoEntity
+import com.coursealbum.app.data.UriGrantHelper
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -21,6 +23,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Calendar
 
 sealed interface Screen {
@@ -110,8 +113,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         showAddSheet = false
         pendingUris = emptyList()
         viewModelScope.launch {
-            val dates = uris.map { resolveDayStart(it) }
-            repo.addPhotos(course.id, uris.map { it.toString() }, kind, dates)
+            val app = getApplication<Application>()
+            // URI 授权归一化（把临时授权转永久，防止重启后"照片已失效"）与日期解析都在 IO 线程
+            val (durableUris, dates) = withContext(Dispatchers.IO) {
+                val durable = uris.map { UriGrantHelper.resolveDurableUri(app, it).toString() }
+                durable to uris.map { resolveDayStart(it) }
+            }
+            repo.addPhotos(course.id, durableUris, kind, dates)
         }
     }
 

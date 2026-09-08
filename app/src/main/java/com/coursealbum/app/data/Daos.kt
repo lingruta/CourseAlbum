@@ -31,6 +31,9 @@ interface PhotoDao {
     @Query("SELECT * FROM photos WHERE courseId = :courseId ORDER BY takenAt DESC, addedAt DESC")
     fun observeByCourse(courseId: Long): Flow<List<PhotoEntity>>
 
+    @Query("SELECT uri FROM photos")
+    suspend fun getAllUris(): List<String>
+
     @Insert
     suspend fun insertAll(photos: List<PhotoEntity>)
 

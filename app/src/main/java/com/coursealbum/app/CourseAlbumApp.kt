@@ -10,6 +10,11 @@ import coil.memory.MemoryCache
 import coil.request.CachePolicy
 import com.coursealbum.app.data.AppDatabase
 import com.coursealbum.app.data.CourseRepository
+import com.coursealbum.app.data.UriGrantHelper
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -26,10 +31,29 @@ class CourseAlbumApp : Application(), ImageLoaderFactory {
     lateinit var container: AppContainer
         private set
 
+    private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
         installCrashLogger()
+        upgradePhotoUriGrants()
+    }
+
+    /**
+     * 启动时把历史照片的"临时相册授权"批量提升为永久授权（幂等、失败静默）。
+     * 兼容旧版本已导入的照片：只要临时授权还没过期（照片仍正常显示），
+     * 本次启动后即转为永久，重启不再失效。已显示失效的记录无法挽救，需删除后重新添加。
+     */
+    private fun upgradePhotoUriGrants() {
+        applicationScope.launch {
+            runCatching {
+                val uris = container.repository.allPhotoUris()
+                if (uris.isNotEmpty()) {
+                    UriGrantHelper.upgradeAll(this@CourseAlbumApp, uris)
+                }
+            }
+        }
     }
 
     /** 崩溃日志写入 filesDir/crash.log（上限 256KB，超出后保留最新部分），便于无 adb 环境下排查问题 */

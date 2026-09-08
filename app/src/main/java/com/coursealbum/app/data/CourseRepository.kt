@@ -12,6 +12,9 @@ class CourseRepository(
 
     fun observePhotos(courseId: Long): Flow<List<PhotoEntity>> = photoDao.observeByCourse(courseId)
 
+    /** 全部照片 URI（用于启动时批量升级相册授权） */
+    suspend fun allPhotoUris(): List<String> = photoDao.getAllUris()
+
     suspend fun addCourse(name: String, color: Int): Long =
         courseDao.insert(CourseEntity(name = name.trim(), color = color))
 

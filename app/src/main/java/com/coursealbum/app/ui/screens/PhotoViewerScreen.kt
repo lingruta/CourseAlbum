@@ -51,6 +51,7 @@ import com.coursealbum.app.ui.AppViewModel
 import com.coursealbum.app.ui.DragBitmapCache
 import com.coursealbum.app.ui.components.ClassBadgeColor
 import com.coursealbum.app.ui.components.HomeworkBadgeColor
+import com.coursealbum.app.ui.components.isAccessRevoked
 import com.coursealbum.app.ui.decodeDragBitmap
 import com.coursealbum.app.ui.formatDateFull
 import com.coursealbum.app.ui.startPhotoDrag
@@ -114,10 +115,14 @@ fun PhotoViewerScreen(vm: AppViewModel) {
                         )
                     },
                 loading = { Box(Modifier.fillMaxSize()) },
-                error = {
+                error = { state ->
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(
-                            "照片已失效\n原图可能已从系统相册删除",
+                            text = if (state.result.throwable.isAccessRevoked()) {
+                                "相册访问授权已过期\n删除此记录后重新添加即可"
+                            } else {
+                                "照片已失效\n原图可能已从系统相册删除"
+                            },
                             color = Color(0xFF8E8E93),
                             fontSize = 14.sp,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
